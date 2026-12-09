@@ -1,0 +1,866 @@
+{
+  "formatVersion": 2,
+  "exportedAt": "2026-12-09T11:08:02.984Z",
+  "settings": {
+    "key": "lists",
+    "exposureTypes": [
+      "Control",
+      "TF",
+      "TCW",
+      "AMI"
+    ],
+    "mosquitoTypes": [
+      "KS",
+      "TS",
+      "KDR_995",
+      "KDR_1014",
+      "AE_CAYMAN",
+      "AE_NEW_ORLEANS"
+    ],
+    "sampleMinutes": [
+      0,
+      2,
+      4,
+      6,
+      8,
+      10,
+      12,
+      14,
+      16,
+      18,
+      20,
+      25,
+      30,
+      35,
+      40,
+      45,
+      50,
+      55,
+      60
+    ]
+  },
+  "experiments": [
+    {
+      "id": "4bdf10e0-f984-4378-a50a-7e60ab585d81",
+      "title": "Example Experiment",
+      "date": "2026-12-09",
+      "startTime": "10:53",
+      "operator": "JJ",
+      "chamber": "Left",
+      "exposure": "TF",
+      "concentration": 7.5,
+      "cageType": "dual",
+      "totalsPerSide": {
+        "1:left": 25,
+        "1:right": 23,
+        "2:left": 24,
+        "2:right": 27,
+        "3:left": 25,
+        "3:right": 26,
+        "4:left": 22,
+        "4:right": 27
+      },
+      "fanSpeed": "Low",
+      "baffle": "Mesh",
+      "notes": "This is an example experiment",
+      "temperature": 27,
+      "humidity": 80,
+      "intervalMinutes": null,
+      "durationMinutes": 60,
+      "sampleMinutes": [
+        0,
+        2,
+        4,
+        6,
+        8,
+        10,
+        12,
+        14,
+        16,
+        18,
+        20,
+        25,
+        30,
+        35,
+        40,
+        45,
+        50,
+        55,
+        60
+      ],
+      "windowSubjects": {
+        "1": {
+          "single": "",
+          "left": "KS",
+          "right": "TS"
+        },
+        "2": {
+          "single": "",
+          "left": "TS",
+          "right": "KS"
+        },
+        "3": {
+          "single": "",
+          "left": "TS",
+          "right": "KS"
+        },
+        "4": {
+          "single": "",
+          "left": "KS",
+          "right": "TS"
+        }
+      },
+      "timepoints": [
+        {
+          "minute": 0,
+          "counts": {
+            "1:left": {
+              "floor": 0,
+              "other": null
+            },
+            "1:right": {
+              "floor": 0,
+              "other": null
+            },
+            "2:left": {
+              "floor": 0,
+              "other": null
+            },
+            "2:right": {
+              "floor": 1,
+              "other": null
+            },
+            "3:left": {
+              "floor": 0,
+              "other": null
+            },
+            "3:right": {
+              "floor": 0,
+              "other": null
+            },
+            "4:left": {
+              "floor": 0,
+              "other": null
+            },
+            "4:right": {
+              "floor": 0,
+              "other": null
+            }
+          }
+        },
+        {
+          "minute": 2,
+          "counts": {
+            "1:left": {
+              "floor": 2,
+              "other": null
+            },
+            "1:right": {
+              "floor": 0,
+              "other": null
+            },
+            "2:left": {
+              "floor": 0,
+              "other": null
+            },
+            "2:right": {
+              "floor": 1,
+              "other": null
+            },
+            "3:left": {
+              "floor": 0,
+              "other": null
+            },
+            "3:right": {
+              "floor": 1,
+              "other": null
+            },
+            "4:left": {
+              "floor": 1,
+              "other": null
+            },
+            "4:right": {
+              "floor": 1,
+              "other": null
+            }
+          }
+        },
+        {
+          "minute": 4,
+          "counts": {
+            "1:left": {
+              "floor": 2,
+              "other": null
+            },
+            "1:right": {
+              "floor": 0,
+              "other": null
+            },
+            "2:left": {
+              "floor": 0,
+              "other": null
+            },
+            "2:right": {
+              "floor": 2,
+              "other": null
+            },
+            "3:left": {
+              "floor": 0,
+              "other": null
+            },
+            "3:right": {
+              "floor": 0,
+              "other": null
+            },
+            "4:left": {
+              "floor": 2,
+              "other": null
+            },
+            "4:right": {
+              "floor": 0,
+              "other": null
+            }
+          }
+        },
+        {
+          "minute": 6,
+          "counts": {
+            "1:left": {
+              "floor": 6,
+              "other": null
+            },
+            "1:right": {
+              "floor": 1,
+              "other": null
+            },
+            "2:left": {
+              "floor": 0,
+              "other": null
+            },
+            "2:right": {
+              "floor": 4,
+              "other": null
+            },
+            "3:left": {
+              "floor": 1,
+              "other": null
+            },
+            "3:right": {
+              "floor": 4,
+              "other": null
+            },
+            "4:left": {
+              "floor": 4,
+              "other": null
+            },
+            "4:right": {
+              "floor": 1,
+              "other": null
+            }
+          }
+        },
+        {
+          "minute": 8,
+          "counts": {
+            "1:left": {
+              "floor": 8,
+              "other": null
+            },
+            "1:right": {
+              "floor": 2,
+              "other": null
+            },
+            "2:left": {
+              "floor": 1,
+              "other": null
+            },
+            "2:right": {
+              "floor": 4,
+              "other": null
+            },
+            "3:left": {
+              "floor": 2,
+              "other": null
+            },
+            "3:right": {
+              "floor": 9,
+              "other": null
+            },
+            "4:left": {
+              "floor": 6,
+              "other": null
+            },
+            "4:right": {
+              "floor": 2,
+              "other": null
+            }
+          }
+        },
+        {
+          "minute": 10,
+          "counts": {
+            "1:left": {
+              "floor": 8,
+              "other": null
+            },
+            "1:right": {
+              "floor": 1,
+              "other": null
+            },
+            "2:left": {
+              "floor": 1,
+              "other": null
+            },
+            "2:right": {
+              "floor": 6,
+              "other": null
+            },
+            "3:left": {
+              "floor": 2,
+              "other": null
+            },
+            "3:right": {
+              "floor": 9,
+              "other": null
+            },
+            "4:left": {
+              "floor": 5,
+              "other": null
+            },
+            "4:right": {
+              "floor": 3,
+              "other": null
+            }
+          }
+        },
+        {
+          "minute": 12,
+          "counts": {
+            "1:left": {
+              "floor": 13,
+              "other": null
+            },
+            "1:right": {
+              "floor": 2,
+              "other": null
+            },
+            "2:left": {
+              "floor": 3,
+              "other": null
+            },
+            "2:right": {
+              "floor": 9,
+              "other": null
+            },
+            "3:left": {
+              "floor": 3,
+              "other": null
+            },
+            "3:right": {
+              "floor": 13,
+              "other": null
+            },
+            "4:left": {
+              "floor": 9,
+              "other": null
+            },
+            "4:right": {
+              "floor": 4,
+              "other": null
+            }
+          }
+        },
+        {
+          "minute": 14,
+          "counts": {
+            "1:left": {
+              "floor": null,
+              "other": 9
+            },
+            "1:right": {
+              "floor": 4,
+              "other": null
+            },
+            "2:left": {
+              "floor": 5,
+              "other": null
+            },
+            "2:right": {
+              "floor": 13,
+              "other": null
+            },
+            "3:left": {
+              "floor": 4,
+              "other": null
+            },
+            "3:right": {
+              "floor": null,
+              "other": 8
+            },
+            "4:left": {
+              "floor": 12,
+              "other": null
+            },
+            "4:right": {
+              "floor": 4,
+              "other": null
+            }
+          }
+        },
+        {
+          "minute": 16,
+          "counts": {
+            "1:left": {
+              "floor": null,
+              "other": 8
+            },
+            "1:right": {
+              "floor": 8,
+              "other": null
+            },
+            "2:left": {
+              "floor": 6,
+              "other": null
+            },
+            "2:right": {
+              "floor": null,
+              "other": 8
+            },
+            "3:left": {
+              "floor": 6,
+              "other": null
+            },
+            "3:right": {
+              "floor": null,
+              "other": 6
+            },
+            "4:left": {
+              "floor": null,
+              "other": 9
+            },
+            "4:right": {
+              "floor": 6,
+              "other": null
+            }
+          }
+        },
+        {
+          "minute": 18,
+          "counts": {
+            "1:left": {
+              "floor": null,
+              "other": 6
+            },
+            "1:right": {
+              "floor": 9,
+              "other": null
+            },
+            "2:left": {
+              "floor": 7,
+              "other": null
+            },
+            "2:right": {
+              "floor": null,
+              "other": 4
+            },
+            "3:left": {
+              "floor": 7,
+              "other": null
+            },
+            "3:right": {
+              "floor": null,
+              "other": 4
+            },
+            "4:left": {
+              "floor": null,
+              "other": 5
+            },
+            "4:right": {
+              "floor": 8,
+              "other": null
+            }
+          }
+        },
+        {
+          "minute": 20,
+          "counts": {
+            "1:left": {
+              "floor": null,
+              "other": 3
+            },
+            "1:right": {
+              "floor": 11,
+              "other": null
+            },
+            "2:left": {
+              "floor": 9,
+              "other": null
+            },
+            "2:right": {
+              "floor": null,
+              "other": 2
+            },
+            "3:left": {
+              "floor": 9,
+              "other": null
+            },
+            "3:right": {
+              "floor": null,
+              "other": 2
+            },
+            "4:left": {
+              "floor": null,
+              "other": 3
+            },
+            "4:right": {
+              "floor": 11,
+              "other": null
+            }
+          }
+        },
+        {
+          "minute": 25,
+          "counts": {
+            "1:left": {
+              "floor": null,
+              "other": 1
+            },
+            "1:right": {
+              "floor": null,
+              "other": 11
+            },
+            "2:left": {
+              "floor": null,
+              "other": 11
+            },
+            "2:right": {
+              "floor": null,
+              "other": 0
+            },
+            "3:left": {
+              "floor": 11,
+              "other": null
+            },
+            "3:right": {
+              "floor": null,
+              "other": 1
+            },
+            "4:left": {
+              "floor": null,
+              "other": 2
+            },
+            "4:right": {
+              "floor": null,
+              "other": 9
+            }
+          }
+        },
+        {
+          "minute": 30,
+          "counts": {
+            "1:left": {
+              "floor": null,
+              "other": 0
+            },
+            "1:right": {
+              "floor": null,
+              "other": 8
+            },
+            "2:left": {
+              "floor": null,
+              "other": 8
+            },
+            "2:right": {
+              "floor": null,
+              "other": 0
+            },
+            "3:left": {
+              "floor": null,
+              "other": 9
+            },
+            "3:right": {
+              "floor": null,
+              "other": 0
+            },
+            "4:left": {
+              "floor": null,
+              "other": 0
+            },
+            "4:right": {
+              "floor": null,
+              "other": 7
+            }
+          }
+        },
+        {
+          "minute": 35,
+          "counts": {
+            "1:left": {
+              "floor": null,
+              "other": 0
+            },
+            "1:right": {
+              "floor": null,
+              "other": 6
+            },
+            "2:left": {
+              "floor": null,
+              "other": 5
+            },
+            "2:right": {
+              "floor": null,
+              "other": 0
+            },
+            "3:left": {
+              "floor": null,
+              "other": 7
+            },
+            "3:right": {
+              "floor": null,
+              "other": 0
+            },
+            "4:left": {
+              "floor": null,
+              "other": 0
+            },
+            "4:right": {
+              "floor": null,
+              "other": 6
+            }
+          }
+        },
+        {
+          "minute": 40,
+          "counts": {
+            "1:left": {
+              "floor": null,
+              "other": 0
+            },
+            "1:right": {
+              "floor": null,
+              "other": 5
+            },
+            "2:left": {
+              "floor": null,
+              "other": 3
+            },
+            "2:right": {
+              "floor": null,
+              "other": 0
+            },
+            "3:left": {
+              "floor": null,
+              "other": 5
+            },
+            "3:right": {
+              "floor": null,
+              "other": 0
+            },
+            "4:left": {
+              "floor": null,
+              "other": 0
+            },
+            "4:right": {
+              "floor": null,
+              "other": 4
+            }
+          }
+        },
+        {
+          "minute": 45,
+          "counts": {
+            "1:left": {
+              "floor": null,
+              "other": 0
+            },
+            "1:right": {
+              "floor": null,
+              "other": 3
+            },
+            "2:left": {
+              "floor": null,
+              "other": 3
+            },
+            "2:right": {
+              "floor": null,
+              "other": 0
+            },
+            "3:left": {
+              "floor": null,
+              "other": 3
+            },
+            "3:right": {
+              "floor": null,
+              "other": 0
+            },
+            "4:left": {
+              "floor": null,
+              "other": 0
+            },
+            "4:right": {
+              "floor": null,
+              "other": 2
+            }
+          }
+        },
+        {
+          "minute": 50,
+          "counts": {
+            "1:left": {
+              "floor": null,
+              "other": 0
+            },
+            "1:right": {
+              "floor": null,
+              "other": 3
+            },
+            "2:left": {
+              "floor": null,
+              "other": 4
+            },
+            "2:right": {
+              "floor": null,
+              "other": 0
+            },
+            "3:left": {
+              "floor": null,
+              "other": 2
+            },
+            "3:right": {
+              "floor": null,
+              "other": 0
+            },
+            "4:left": {
+              "floor": null,
+              "other": 0
+            },
+            "4:right": {
+              "floor": null,
+              "other": 3
+            }
+          }
+        },
+        {
+          "minute": 55,
+          "counts": {
+            "1:left": {
+              "floor": null,
+              "other": 0
+            },
+            "1:right": {
+              "floor": null,
+              "other": 1
+            },
+            "2:left": {
+              "floor": null,
+              "other": 3
+            },
+            "2:right": {
+              "floor": null,
+              "other": 0
+            },
+            "3:left": {
+              "floor": null,
+              "other": 2
+            },
+            "3:right": {
+              "floor": null,
+              "other": 0
+            },
+            "4:left": {
+              "floor": null,
+              "other": 0
+            },
+            "4:right": {
+              "floor": null,
+              "other": 2
+            }
+          }
+        },
+        {
+          "minute": 60,
+          "counts": {
+            "1:left": {
+              "floor": null,
+              "other": 0
+            },
+            "1:right": {
+              "floor": null,
+              "other": 1
+            },
+            "2:left": {
+              "floor": null,
+              "other": 1
+            },
+            "2:right": {
+              "floor": null,
+              "other": 0
+            },
+            "3:left": {
+              "floor": null,
+              "other": 1
+            },
+            "3:right": {
+              "floor": null,
+              "other": 0
+            },
+            "4:left": {
+              "floor": null,
+              "other": 0
+            },
+            "4:right": {
+              "floor": null,
+              "other": 1
+            }
+          }
+        }
+      ],
+      "status": "complete",
+      "startedAt": 1796813706674,
+      "createdAt": 1796813703706,
+      "updatedAt": 1796814473395,
+      "followUpCounts": {
+        "1:left": {
+          "kd60": 13,
+          "dead24h": 8,
+          "alive24h": 17
+        },
+        "1:right": {
+          "kd60": 6,
+          "dead24h": 3,
+          "alive24h": 20
+        },
+        "2:left": {
+          "kd60": 4,
+          "dead24h": 2,
+          "alive24h": 22
+        },
+        "2:right": {
+          "kd60": 18,
+          "dead24h": 14,
+          "alive24h": 13
+        },
+        "3:left": {
+          "kd60": 5,
+          "dead24h": 5,
+          "alive24h": 20
+        },
+        "3:right": {
+          "kd60": 16,
+          "dead24h": 10,
+          "alive24h": 16
+        },
+        "4:left": {
+          "kd60": 19,
+          "dead24h": 8,
+          "alive24h": 14
+        },
+        "4:right": {
+          "kd60": 6,
+          "dead24h": 2,
+          "alive24h": 25
+        }
+      }
+    }
+  ]
+}
