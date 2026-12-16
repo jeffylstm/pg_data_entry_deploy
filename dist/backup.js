@@ -36,6 +36,13 @@ function isExperiment(value) {
         return false;
     if (!isNullableNumber(value.concentration) || !isNullableNumber(value.temperature) || !isNullableNumber(value.humidity))
         return false;
+    if (value.lightConditions !== undefined && value.lightConditions !== null
+        && value.lightConditions !== "Light" && value.lightConditions !== "Dark")
+        return false;
+    for (const presence of [value.co2Presence, value.odourLurePresence]) {
+        if (presence !== undefined && presence !== null && presence !== "Present" && presence !== "Absent")
+            return false;
+    }
     let schedule;
     if (value.sampleMinutes !== undefined) {
         if (!isSampleSchedule(value.sampleMinutes) || value.intervalMinutes !== null

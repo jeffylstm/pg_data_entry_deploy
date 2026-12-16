@@ -125,6 +125,11 @@ function textField(label, name, value, type = "text", attributes = "") {
     <input name="${name}" type="${type}" value="${escapeHtml(value)}" ${attributes} />
   </label>`;
 }
+function conditionField(label, name, options, selected) {
+    return `<fieldset class="condition-field"><legend>${escapeHtml(label)}</legend>
+    <div class="condition-options">${options.map(([value, text]) => `<label><input type="radio" name="${name}" value="${escapeHtml(value)}"${value === selected ? " checked" : ""} /> ${escapeHtml(text)}</label>`).join("")}</div>
+  </fieldset>`;
+}
 function windowSubjectsHtml(cageType, subjects) {
     const mosquitoTypes = [...new Set([NONE_SUBJECT, ...settings.mosquitoTypes])];
     const notice = settings.mosquitoTypes.length === 0
@@ -208,11 +213,14 @@ function renderSetup(experiment) {
     setupSubjectDrafts = experiment?.windowSubjects ?? emptyWindowSubjects();
     const exposureTypes = settings.exposureTypes;
     const setupLocked = Boolean(experiment && experiment.status !== "draft");
+    const missingConditions = experiment && (experiment.lightConditions == null || experiment.co2Presence == null || experiment.odourLurePresence == null);
     renderFrame(`<form id="overview-form" class="panel form-panel">
+      ${setupLocked ? `<div class="button-row"><button class="button button-secondary" type="button" data-action="cancel-setup">Back to results</button></div>` : ""}
       <section>
         <h2>Experiment overview</h2>
         <p class="muted">The experiment ID is generated automatically and does not change if you edit the title.</p>
         ${setupLocked ? `<p class="notice">Cage type cannot be changed after an experiment starts.</p>` : ""}
+        ${missingConditions ? `<p class="notice">Some conditions were not recorded for this experiment. Review the selected defaults before saving.</p>` : ""}
         <div class="form-grid">
           ${textField("Title (optional)", "title", experiment?.title ?? "", "text", 'maxlength="100"')}
           ${textField("Date", "date", experiment?.date ?? localDate(), "date", "required")}
@@ -226,6 +234,9 @@ function renderSetup(experiment) {
           ${selectField("Baffle", "baffle", ["None", "Mesh", "Solid"], experiment?.baffle ?? "None", true)}
           ${textField("Temperature (°C, 20–35)", "temperature", experiment?.temperature ?? "", "text", 'inputmode="decimal" pattern="[0-9]+([.][0-9]+)?"')}
           ${textField("Relative humidity (%, 40–100)", "humidity", experiment?.humidity ?? "", "text", 'inputmode="decimal" pattern="[0-9]+([.][0-9]+)?"')}
+          ${conditionField("Light conditions", "lightConditions", [["Light", "Light"], ["Dark", "Dark"]], experiment?.lightConditions ?? "Light")}
+          ${conditionField("CO₂ present?", "co2Presence", [["Present", "Yes"], ["Absent", "No"]], experiment?.co2Presence ?? "Absent")}
+          ${conditionField("Odour lure present?", "odourLurePresence", [["Present", "Yes"], ["Absent", "No"]], experiment?.odourLurePresence ?? "Absent")}
         </div>
         <p class="muted">Sample times (minutes): ${escapeHtml((experiment ? sampleSchedule(experiment) : settings.sampleMinutes ?? DEFAULT_SAMPLE_MINUTES).join(", "))}</p>
         <label class="field"><span>Notes</span><textarea name="notes" rows="3" maxlength="2000">${escapeHtml(experiment?.notes ?? "")}</textarea></label>
@@ -236,7 +247,7 @@ function renderSetup(experiment) {
         <div class="window-grid" id="subject-fields">${windowSubjectsHtml(selectedCage, setupSubjectDrafts)}</div>
       </section>
       <div class="button-row form-actions">
-        <button class="button button-secondary" type="button" data-action="${setupLocked ? "cancel-setup" : "home"}">Cancel</button>
+        <button class="button button-secondary" type="button" data-action="${setupLocked ? "cancel-setup" : "home"}">${setupLocked ? "Back to results" : "Cancel"}</button>
         ${experiment?.status === "draft" ? `<button class="button button-danger" type="button" data-action="abandon">Abandon experiment</button>` : ""}
         <button class="button button-primary" type="submit">${setupLocked ? "Save changes" : experiment ? "Save setup" : "Save and continue"}</button>
       </div>
@@ -349,7 +360,7 @@ function renderEntry(experiment, message = "") {
     clockId = window.setInterval(updateClock, 1000);
 }
 function updateClock() {
-    if ((screen !== "entry" && screen !== "results") || !currentId)
+    if ((screen !== "entry" && screen !== "results" && screen !== "charts") || !currentId)
         return;
     const experiment = experiments.find((item) => item.id === currentId);
     if (!experiment?.startedAt || experiment.status !== "in-progress")
@@ -371,9 +382,6 @@ function updateClock() {
 function renderResults(experiment, message = "") {
     screen = "results";
     currentId = experiment.id;
-    const chartsReady = experiment.status === "complete" && hasAllTotals(experiment);
-    const mosquitoTypes = chartsReady && experiment.timepoints.length ? getChartTypes(experiment) : [];
-    const followUpChart = experiment.status === "complete" ? followUpChartData(experiment) : null;
     const columns = WINDOWS.flatMap((windowNumber) => sidesFor(experiment).map((side) => `<th scope="col"${windowNumber % 2 ? ' class="window-odd"' : ""}>${escapeHtml(readingLabel(experiment, windowNumber, side))} · floor</th>
        <th scope="col"${windowNumber % 2 ? ' class="window-odd"' : ""}>${escapeHtml(readingLabel(experiment, windowNumber, side))} · upper cage</th>`)).join("");
     function readingInput(timepoint, index, windowNumber, side, region) {
@@ -423,39 +431,18 @@ function renderResults(experiment, message = "") {
       <div class="results-meta">
         <p><strong>Date:</strong> ${escapeHtml(formatDate(experiment.date))}</p>
         <p><strong>Exposure:</strong> ${escapeHtml(experiment.exposure)}</p>
+        <p><strong>Light conditions:</strong> ${escapeHtml(experiment.lightConditions ?? "Not recorded")}</p>
+        <p><strong>CO₂:</strong> ${escapeHtml(experiment.co2Presence ?? "Not recorded")}</p>
+        <p><strong>Odour lure:</strong> ${escapeHtml(experiment.odourLurePresence ?? "Not recorded")}</p>
         <p><strong>Sample times (minutes):</strong> ${escapeHtml(sampleSchedule(experiment).join(", "))}</p>
         <p><strong>Status:</strong> ${escapeHtml(experiment.status)}</p>
         <p class="identifier"><strong>Experiment ID:</strong> ${escapeHtml(experiment.id)}</p>
       </div>
       <div class="button-row"><button class="button button-secondary" type="button" data-action="edit-overview" data-id="${escapeHtml(experiment.id)}">Edit overview</button>
+        <button class="button button-secondary" type="button" data-action="view-charts">View Results Charts</button></div>
+      <div class="button-row results-export-actions">
         <button class="button button-secondary" type="button" data-action="csv" data-id="${escapeHtml(experiment.id)}">Export CSV</button>
         <button class="button button-secondary" type="button" data-action="backup">Download backup</button></div>
-      ${experiment.timepoints.length && !chartsReady ? `<p class="muted">Charts will be available after the experiment is complete and totals have been entered for every occupied cage or side.</p>` : ""}
-      ${chartsReady && experiment.timepoints.length ? `<section class="chart-section" aria-labelledby="chart-heading">
-        <h2 id="chart-heading">Counts over time</h2>
-        <p class="muted">Charts include floor and other-parts counts for occupied cages or sides only.</p>
-        <div class="chart-controls">
-          <label><input id="chart-smooth" type="checkbox" ${chartSmooth ? "checked" : ""} /> Smooth lines (LOESS)</label>
-          <label><input id="chart-averages" type="checkbox" ${chartAverages ? "checked" : ""} /> Show type averages and min–max range</label>
-        </div>
-        <p class="muted chart-note">Blue circles show floor counts; orange squares show other parts. Each panel represents one mosquito type, and dash patterns identify windows and sides. Type averages use a solid line for the floor and a dashed line for other parts. Smoothed averages and ranges use the smoothed individual lines. LOESS estimates can extend beyond the possible count range. Swipe sideways to see the full chart on a narrow screen.</p>
-        ${mosquitoTypes.map((mosquitoType, index) => `<section class="strain-chart" aria-labelledby="chart-label-${index}">
-          <h3 id="chart-label-${index}">${escapeHtml(chartTitle(experiment, mosquitoType))}</h3>
-          <div class="chart-scroll"><canvas id="results-chart-${index}" role="img" aria-label="${escapeHtml(mosquitoType)}: mosquito counts on the floor and in other parts of the cage over time. Floor counts are also shown in the table below."></canvas></div>
-          <button class="button button-secondary chart-download" type="button" data-action="chart-png" data-index="${index}">Save ${escapeHtml(mosquitoType)} chart as PNG</button>
-        </section>`).join("")}
-      </section>` : ""}
-      ${followUpChart ? `<section class="chart-section" aria-labelledby="followup-chart-heading">
-        <h2 id="followup-chart-heading">Knockdown and 24-hour mortality</h2>
-        ${!followUpChart.ready ? `<p class="muted">Save totals, kd60 and 24-hour counts for every occupied cage or side to generate this chart. Empty cages and cages or sides with a total of zero are excluded.</p>`
-        : !followUpChart.strains.length ? `<p class="muted">Percentages cannot be calculated when all cage or side totals are zero.</p>`
-            : `<p class="muted">Bars show the mean percentage per strain; points show individual cage or side percentages. Save results to update the chart.${followUpChart.zeroTotalCount ? " Cages or sides with a total of zero are excluded." : ""}</p>
-            <div class="chart-scroll"><canvas id="followup-chart" role="img" aria-label="Mean kd60 and 24-hour mortality percentages by strain, with individual cage or side values. Individual values are listed below."></canvas></div>
-            <button class="button button-secondary chart-download" type="button" data-action="followup-chart-png">Save follow-up chart as PNG</button>
-            <details><summary>View individual percentages</summary>
-              <div class="table-scroll"><table><thead><tr><th scope="col">Strain</th><th scope="col">Window and cage/side</th><th scope="col">kd60</th><th scope="col">24h mortality</th></tr></thead><tbody>${followUpChart.strains.flatMap((strain) => strain.kd60.map((point, index) => `<tr><th scope="row">${escapeHtml(strain.mosquitoType)}</th><td>${escapeHtml(point.label)}</td><td>${point.percentage.toFixed(1)}%</td><td>${strain.mortality[index].percentage.toFixed(1)}%</td></tr>`)).join("")}</tbody></table></div>
-            </details>`}
-      </section>` : ""}
       <form id="results-form">
         ${experiment.status === "complete" ? `<section aria-labelledby="totals-heading">
           <h2 id="totals-heading">Actual mosquitoes per cage or side</h2>
@@ -476,6 +463,52 @@ function renderResults(experiment, message = "") {
         ? `<button class="button button-secondary" type="button" data-action="resume-entry">Return to current sample</button>`
         : `<button class="button button-secondary" type="button" data-action="home">Back to experiments</button>`}</div>
     </section>`, experiment.title || "Experiment results");
+    if (experiment.status === "in-progress") {
+        updateClock();
+        clockId = window.setInterval(updateClock, 1000);
+    }
+}
+function renderCharts(experiment) {
+    screen = "charts";
+    currentId = experiment.id;
+    const chartsReady = experiment.status === "complete" && hasAllTotals(experiment);
+    const mosquitoTypes = chartsReady && experiment.timepoints.length ? getChartTypes(experiment) : [];
+    const followUpChart = experiment.status === "complete" ? followUpChartData(experiment) : null;
+    const timer = experiment.status === "in-progress" ? `<section class="timer-panel" aria-label="Experiment timer">
+      <div><p class="timer-label">Elapsed time</p><strong id="elapsed-time"></strong></div>
+      <div><p class="timer-label">Next sample in</p><strong id="countdown"></strong></div>
+      <div><p class="timer-label">Sample</p><strong>${experiment.timepoints.length + 1} / ${totalSamples(experiment)}</strong></div>
+    </section>` : "";
+    renderFrame(`${timer}<section class="panel">
+      <div class="button-row"><button class="button button-secondary" type="button" data-action="back-to-results">Back to results</button></div>
+      ${!chartsReady || !experiment.timepoints.length ? `<p class="muted">Charts will be available after the experiment is complete and totals have been entered for every occupied cage or side.</p>` : ""}
+      ${chartsReady && experiment.timepoints.length ? `<section class="chart-section" aria-labelledby="chart-heading">
+        <h2 id="chart-heading">Counts over time</h2>
+        <p class="muted">Charts include floor and other-parts counts for occupied cages or sides only.</p>
+        <div class="chart-controls">
+          <label><input id="chart-smooth" type="checkbox" ${chartSmooth ? "checked" : ""} /> Smooth lines (LOESS)</label>
+          <label><input id="chart-averages" type="checkbox" ${chartAverages ? "checked" : ""} /> Show type averages and min–max range</label>
+        </div>
+        <p class="muted chart-note">Blue circles show floor counts; orange squares show other parts. Each panel represents one mosquito type, and dash patterns identify windows and sides. Type averages use a solid line for the floor and a dashed line for other parts. Smoothed averages and ranges use the smoothed individual lines. LOESS estimates can extend beyond the possible count range. Swipe sideways to see the full chart on a narrow screen.</p>
+        ${mosquitoTypes.map((mosquitoType, index) => `<section class="strain-chart" aria-labelledby="chart-label-${index}">
+          <h3 id="chart-label-${index}">${escapeHtml(chartTitle(experiment, mosquitoType))}</h3>
+          <div class="chart-scroll"><canvas id="results-chart-${index}" role="img" aria-label="${escapeHtml(mosquitoType)}: mosquito counts on the floor and in other parts of the cage over time. Floor counts are also shown in the results table."></canvas></div>
+          <button class="button button-secondary chart-download" type="button" data-action="chart-png" data-index="${index}">Save ${escapeHtml(mosquitoType)} chart as PNG</button>
+        </section>`).join("")}
+      </section>` : ""}
+      ${followUpChart ? `<section class="chart-section" aria-labelledby="followup-chart-heading">
+        <h2 id="followup-chart-heading">Knockdown and 24-hour mortality</h2>
+        ${!followUpChart.ready ? `<p class="muted">Save totals, kd60 and 24-hour counts for every occupied cage or side to generate this chart. Empty cages and cages or sides with a total of zero are excluded.</p>`
+        : !followUpChart.strains.length ? `<p class="muted">Percentages cannot be calculated when all cage or side totals are zero.</p>`
+            : `<p class="muted">Bars show the mean percentage per strain; points show individual cage or side percentages. Save results to update the chart.${followUpChart.zeroTotalCount ? " Cages or sides with a total of zero are excluded." : ""}</p>
+            <div class="chart-scroll"><canvas id="followup-chart" role="img" aria-label="Mean kd60 and 24-hour mortality percentages by strain, with individual cage or side values. Individual values are listed below."></canvas></div>
+            <button class="button button-secondary chart-download" type="button" data-action="followup-chart-png">Save follow-up chart as PNG</button>
+            <details><summary>View individual percentages</summary>
+              <div class="table-scroll"><table><thead><tr><th scope="col">Strain</th><th scope="col">Window and cage/side</th><th scope="col">kd60</th><th scope="col">24h mortality</th></tr></thead><tbody>${followUpChart.strains.flatMap((strain) => strain.kd60.map((point, index) => `<tr><th scope="row">${escapeHtml(strain.mosquitoType)}</th><td>${escapeHtml(point.label)}</td><td>${point.percentage.toFixed(1)}%</td><td>${strain.mortality[index].percentage.toFixed(1)}%</td></tr>`)).join("")}</tbody></table></div>
+            </details>`}
+      </section>` : ""}
+      <div class="button-row chart-back-bottom"><button class="button button-secondary" type="button" data-action="back-to-results">Back to results</button></div>
+    </section>`, "Results charts");
     if (chartsReady && experiment.timepoints.length)
         renderChart(experiment);
     if (followUpChart?.ready && followUpChart.strains.length) {
@@ -691,6 +724,9 @@ async function saveSetup(form) {
         notes: String(data.get("notes") ?? "").trim(),
         temperature,
         humidity,
+        lightConditions: readChoice(String(data.get("lightConditions") ?? ""), ["Light", "Dark"], "light conditions"),
+        co2Presence: readChoice(String(data.get("co2Presence") ?? ""), ["Present", "Absent"], "CO₂ presence"),
+        odourLurePresence: readChoice(String(data.get("odourLurePresence") ?? ""), ["Present", "Absent"], "odour lure presence"),
         intervalMinutes: existing ? existing.intervalMinutes : null,
         durationMinutes: schedule[schedule.length - 1],
         ...(existing && existing.sampleMinutes === undefined ? {} : { sampleMinutes: schedule }),
@@ -887,7 +923,9 @@ function hasEditedSetup() {
     if (!form)
         return false;
     const changedTextFields = Array.from(form.querySelectorAll("input, textarea"))
-        .some((field) => field.value !== field.defaultValue);
+        .some((field) => field instanceof HTMLInputElement && field.type === "radio"
+        ? field.checked !== field.defaultChecked
+        : field.value !== field.defaultValue);
     const changedSelections = Array.from(form.querySelectorAll("select"))
         .some((select) => {
         const options = Array.from(select.options);
@@ -979,7 +1017,7 @@ function csvCell(value) {
 async function downloadCsv(id) {
     const experiment = getExperiment(id);
     const lines = [
-        ["experiment_id", "title", "date", "operator", "exposure", "cage_type", "interval_minutes", "duration_minutes", "timepoint_minute", "window", "side", "mosquito_type", "mosquitoes_total", "mosquitoes_on_floor", "mosquitoes_in_other_parts", "kd60", "24h_dead", "24h_alive"].map(csvCell).join(","),
+        ["experiment_id", "title", "date", "operator", "exposure", "cage_type", "interval_minutes", "duration_minutes", "timepoint_minute", "window", "side", "mosquito_type", "mosquitoes_total", "mosquitoes_on_floor", "mosquitoes_in_other_parts", "kd60", "24h_dead", "24h_alive", "light_conditions", "co2_presence", "odour_lure_presence"].map(csvCell).join(","),
     ];
     for (const timepoint of experiment.timepoints) {
         for (const windowNumber of WINDOWS) {
@@ -1005,6 +1043,9 @@ async function downloadCsv(id) {
                     isEmptySide(experiment, windowNumber, side) ? "" : followUp?.kd60 ?? "",
                     isEmptySide(experiment, windowNumber, side) ? "" : followUp?.dead24h ?? "",
                     isEmptySide(experiment, windowNumber, side) ? "" : followUp?.alive24h ?? "",
+                    experiment.lightConditions ?? "",
+                    experiment.co2Presence ?? "",
+                    experiment.odourLurePresence ?? "",
                 ].map(csvCell).join(","));
             }
         }
@@ -1016,7 +1057,7 @@ async function handleClick(button) {
     const id = button.dataset.id;
     const leavesExperiment = ["home", "settings", "new"].includes(action ?? "");
     const losesChanges = (leavesExperiment && hasUnsavedExperimentChanges())
-        || (screen === "results" && ["resume-entry", "edit-overview"].includes(action ?? "") && hasEditedResults())
+        || (screen === "results" && ["resume-entry", "edit-overview", "view-charts"].includes(action ?? "") && hasEditedResults())
         || (screen === "setup" && action === "cancel-setup" && hasEditedSetup());
     if (losesChanges && !window.confirm("You have unsaved changes. Stay to save them, or leave and discard them?"))
         return;
@@ -1073,6 +1114,12 @@ async function handleClick(button) {
         }
         case "resume-entry":
             renderEntry(getExperiment());
+            break;
+        case "view-charts":
+            renderCharts(getExperiment());
+            break;
+        case "back-to-results":
+            renderResults(getExperiment());
             break;
         case "abandon":
             await abandonExperiment();

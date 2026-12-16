@@ -1,6 +1,6 @@
 {
   "formatVersion": 2,
-  "exportedAt": "2026-12-09T11:08:02.984Z",
+  "exportedAt": "2026-12-16T10:56:25.200Z",
   "settings": {
     "key": "lists",
     "exposureTypes": [
@@ -65,6 +65,9 @@
       "notes": "This is an example experiment",
       "temperature": 27,
       "humidity": 80,
+      "lightConditions": "Light",
+      "co2Presence": "Absent",
+      "odourLurePresence": "Absent",
       "intervalMinutes": null,
       "durationMinutes": 60,
       "sampleMinutes": [
@@ -815,10 +818,6 @@
           }
         }
       ],
-      "status": "complete",
-      "startedAt": 1796813706674,
-      "createdAt": 1796813703706,
-      "updatedAt": 1796814473395,
       "followUpCounts": {
         "1:left": {
           "kd60": 13,
@@ -860,7 +859,11 @@
           "dead24h": 2,
           "alive24h": 25
         }
-      }
+      },
+      "status": "complete",
+      "startedAt": 1796813706674,
+      "createdAt": 1796813703706,
+      "updatedAt": 1797418550378
     }
   ]
 }

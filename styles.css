@@ -123,6 +123,10 @@ button { cursor: pointer; }
   background: white;
 }
 .field textarea { resize: vertical; }
+.condition-field { min-width: 0; margin: 0; padding: 0; border: 0; color: #36473f; font-size: 14px; font-weight: 650; }
+.condition-field legend { margin-bottom: 7px; }
+.condition-options { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.condition-options label { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; }
 input:focus, select:focus, textarea:focus, button:focus-visible {
   outline: 3px solid rgb(42 122 90 / 25%);
   border-color: #3b8065;
@@ -163,6 +167,8 @@ input:focus, select:focus, textarea:focus, button:focus-visible {
 
 .results-meta { display: flex; gap: 5px 22px; flex-wrap: wrap; margin-bottom: 18px; }
 .results-meta p { margin: 0; }
+.results-export-actions { margin-top: 10px; flex-wrap: nowrap; }
+.chart-back-bottom { margin-top: 20px; }
 .chart-section { margin: 28px 0; }
 .chart-section > .muted { margin: 6px 0 14px; }
 .chart-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 20px; }
