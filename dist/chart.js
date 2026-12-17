@@ -158,12 +158,13 @@ export function drawFollowUpChart(canvas, experiment) {
     context.font = "bold 16px sans-serif";
     context.fillText("Strain", (plot.left + plot.right) / 2, height - 25);
 }
-// LOESS estimates each point using a locally weighted straight line. The span
-// selects 60% of the samples (at least four); it never changes the stored data.
-export function loess(points) {
+// LOESS estimates each point using a locally weighted straight line.
+export function loess(points, span = 0.6) {
+    if (!Number.isFinite(span) || span <= 0 || span > 1)
+        throw new Error("LOESS span must be greater than zero and at most one.");
     if (points.length < 3)
         return points.map((point) => ({ ...point }));
-    const neighbors = Math.min(points.length, Math.max(4, Math.ceil(points.length * 0.6)));
+    const neighbors = Math.min(points.length, Math.max(4, Math.ceil(points.length * span)));
     return points.map((point) => {
         const distances = points.map((other) => Math.abs(other.minute - point.minute)).sort((a, b) => a - b);
         const bandwidth = distances[neighbors - 1] * 1.000001;
@@ -203,7 +204,7 @@ export function chartData(experiment, smooth, region = "floor") {
                 throw new Error("A free-flight floor count is missing.");
             return { minute: timepoint.minute, count };
         });
-        return { series: [{ label: experiment.mosquitoType, mosquitoType: experiment.mosquitoType, dash: [], points: smooth ? loess(points) : points }], summaries: [] };
+        return { series: [{ label: experiment.mosquitoType, mosquitoType: experiment.mosquitoType, dash: [], points: smooth ? loess(points, 0.3) : points }], summaries: [] };
     }
     const sides = experiment.cageType === "single" ? ["single"] : ["left", "right"];
     const rawSeries = WINDOWS.flatMap((windowNumber) => sides.flatMap((side, sideIndex) => {
