@@ -1,7 +1,7 @@
 import { deleteExperiment as deleteSavedExperiment, getExperiments, getSettings, importBackup, putExperiment, putSettings, seedExampleIfNew } from "./database.js";
 import { parseBackup } from "./backup.js";
 import { chartData, chartFilename, chartTitle, drawChart, drawFollowUpChart, followUpChartData, followUpChartFilename } from "./chart.js";
-import { countKey, emptySideTotals, enteredCount, hasAllTotals, isEmptySide, resolvedCount, sideTotal } from "./counts.js";
+import { EXPERIMENT_COUNT_KEY, countKey, emptySideTotals, enteredCount, hasAllTotals, isBloodFedCount, isEmptySide, resolvedCount, sideTotal } from "./counts.js";
 import { DEFAULT_SAMPLE_MINUTES, isSampleSchedule, sampleSchedule } from "./schedule.js";
 import { complementaryCount, isFollowUpCounts } from "./follow-up.js";
 import { NONE_SUBJECT } from "./types.js";
@@ -184,7 +184,7 @@ function renderHome(message = "") {
             <p class="muted">${escapeHtml(formatDate(experiment.date))} · ${escapeHtml(experiment.operator || "No operator")}</p></div>
           <span class="status status-${experiment.status}">${escapeHtml(experiment.status.replace("-", " "))}</span>
         </div>
-        <p>${escapeHtml(experiment.exposure || "No exposure")} · ${escapeHtml(experiment.cageType)} cage · ${experiment.timepoints.length}/${totalSamples(experiment)} samples</p>
+        <p>${escapeHtml(experiment.exposure || "No exposure")} · ${experiment.experimentType === "free-flight" ? "Free Flight" : `${escapeHtml(experiment.cageType)} cage`} · ${experiment.timepoints.length}/${totalSamples(experiment)} samples</p>
         <p class="identifier">ID: ${escapeHtml(experiment.id)}</p>
         <div class="button-row">
           <button class="button button-primary" type="button" data-action="open" data-id="${escapeHtml(experiment.id)}">
@@ -209,27 +209,36 @@ function renderHome(message = "") {
 function renderSetup(experiment) {
     screen = "setup";
     currentId = experiment?.id ?? null;
-    const selectedCage = experiment?.cageType ?? "dual";
-    setupSubjectDrafts = experiment?.windowSubjects ?? emptyWindowSubjects();
+    const selectedCage = experiment && experiment.experimentType !== "free-flight" ? experiment.cageType : "dual";
+    const selectedType = experiment?.experimentType ?? "cage-based";
+    setupSubjectDrafts = experiment && experiment.experimentType !== "free-flight" ? experiment.windowSubjects : emptyWindowSubjects();
     const exposureTypes = settings.exposureTypes;
+    const freeFlightMosquitoType = experiment?.experimentType === "free-flight" ? experiment.mosquitoType : "";
+    const selectableMosquitoTypes = settings.mosquitoTypes.filter((type) => type !== NONE_SUBJECT);
+    const freeFlightMosquitoTypes = freeFlightMosquitoType && !selectableMosquitoTypes.includes(freeFlightMosquitoType)
+        ? [...selectableMosquitoTypes, freeFlightMosquitoType] : selectableMosquitoTypes;
     const setupLocked = Boolean(experiment && experiment.status !== "draft");
-    const missingConditions = experiment && (experiment.lightConditions == null || experiment.co2Presence == null || experiment.odourLurePresence == null);
+    const missingConditions = experiment && (experiment.lightConditions == null || experiment.co2Presence == null || experiment.odourLurePresence == null || experiment.bloodFeeding == null);
     renderFrame(`<form id="overview-form" class="panel form-panel">
       ${setupLocked ? `<div class="button-row"><button class="button button-secondary" type="button" data-action="cancel-setup">Back to results</button></div>` : ""}
       <section>
         <h2>Experiment overview</h2>
         <p class="muted">The experiment ID is generated automatically and does not change if you edit the title.</p>
-        ${setupLocked ? `<p class="notice">Cage type cannot be changed after an experiment starts.</p>` : ""}
+        ${setupLocked ? `<p class="notice">Experiment type and cage type cannot be changed after an experiment starts.</p>` : ""}
         ${missingConditions ? `<p class="notice">Some conditions were not recorded for this experiment. Review the selected defaults before saving.</p>` : ""}
         <div class="form-grid">
           ${textField("Title (optional)", "title", experiment?.title ?? "", "text", 'maxlength="100"')}
           ${textField("Date", "date", experiment?.date ?? localDate(), "date", "required")}
           ${textField("Start time", "startTime", experiment?.startTime ?? localTime(), "time", "required")}
-          ${textField("Operator initials", "operator", experiment?.operator ?? "", "text", 'maxlength="20"')}
+          <div class="field-stack">
+            ${conditionField("Experiment Type", "experimentType", [["cage-based", "Cage Based"], ["free-flight", "Free Flight"]], selectedType)}
+            ${textField("Operator initials", "operator", experiment?.operator ?? "", "text", 'maxlength="20"')}
+          </div>
           ${selectField("Chamber", "chamber", ["Left", "Right"], experiment?.chamber ?? "Left", true)}
           ${selectField("Exposure", "exposure", exposureTypes, experiment?.exposure ?? "", true)}
           ${textField("Concentration (mg)", "concentration", experiment?.concentration ?? "", "number", 'min="0" step="any"')}
-          ${selectField("Cage type", "cageType", ["single", "dual"], selectedCage, true, setupLocked ? "disabled" : "")}
+          <div id="cage-type-field">${selectField("Cage type", "cageType", ["single", "dual"], selectedCage, true, setupLocked ? "disabled" : "")}</div>
+          <div id="free-flight-subject-field">${selectField("Mosquito type", "mosquitoType", freeFlightMosquitoTypes, freeFlightMosquitoType, true)}</div>
           ${selectField("Fan speed", "fanSpeed", ["Off", "Low", "Med", "High"], experiment?.fanSpeed ?? "Off", true)}
           ${selectField("Baffle", "baffle", ["None", "Mesh", "Solid"], experiment?.baffle ?? "None", true)}
           ${textField("Temperature (°C, 20–35)", "temperature", experiment?.temperature ?? "", "text", 'inputmode="decimal" pattern="[0-9]+([.][0-9]+)?"')}
@@ -237,11 +246,12 @@ function renderSetup(experiment) {
           ${conditionField("Light conditions", "lightConditions", [["Light", "Light"], ["Dark", "Dark"]], experiment?.lightConditions ?? "Light")}
           ${conditionField("CO₂ present?", "co2Presence", [["Present", "Yes"], ["Absent", "No"]], experiment?.co2Presence ?? "Absent")}
           ${conditionField("Odour lure present?", "odourLurePresence", [["Present", "Yes"], ["Absent", "No"]], experiment?.odourLurePresence ?? "Absent")}
+          ${conditionField("Blood-feeding?", "bloodFeeding", [["Present", "Yes"], ["Absent", "No"]], experiment?.bloodFeeding ?? "Absent")}
         </div>
         <p class="muted">Sample times (minutes): ${escapeHtml((experiment ? sampleSchedule(experiment) : settings.sampleMinutes ?? DEFAULT_SAMPLE_MINUTES).join(", "))}</p>
         <label class="field"><span>Notes</span><textarea name="notes" rows="3" maxlength="2000">${escapeHtml(experiment?.notes ?? "")}</textarea></label>
       </section>
-      <section>
+      <section id="cage-subject-section">
         <h2>Subjects by window</h2>
         <p class="muted">Choose one type for a single cage or a type for each side of a dual cage. Choose NONE when a cage or side is empty.</p>
         <div class="window-grid" id="subject-fields">${windowSubjectsHtml(selectedCage, setupSubjectDrafts)}</div>
@@ -252,6 +262,27 @@ function renderSetup(experiment) {
         <button class="button button-primary" type="submit">${setupLocked ? "Save changes" : experiment ? "Save setup" : "Save and continue"}</button>
       </div>
     </form>`, setupLocked ? "Edit experiment overview" : experiment ? "Edit experiment setup" : "New experiment");
+    if (setupLocked) {
+        app.querySelectorAll('input[name="experimentType"]').forEach((input) => { input.disabled = true; });
+    }
+    updateSetupType(selectedType === "free-flight", setupLocked);
+}
+function updateSetupType(freeFlight, locked) {
+    const cageField = app.querySelector("#cage-type-field");
+    const cageSubjects = app.querySelector("#cage-subject-section");
+    const freeField = app.querySelector("#free-flight-subject-field");
+    if (!cageField || !cageSubjects || !freeField)
+        throw new Error("The experiment type fields are missing.");
+    cageField.hidden = freeFlight;
+    cageSubjects.hidden = freeFlight;
+    freeField.hidden = !freeFlight;
+    const cageType = cageField.querySelector('select[name="cageType"]');
+    const mosquitoType = freeField.querySelector('select[name="mosquitoType"]');
+    if (!cageType || !mosquitoType)
+        throw new Error("The experiment type selectors are missing.");
+    cageType.disabled = freeFlight || locked;
+    mosquitoType.disabled = !freeFlight;
+    cageSubjects.querySelectorAll("select").forEach((select) => { select.disabled = freeFlight; });
 }
 function sidesFor(experiment) {
     return experiment.cageType === "single" ? ["single"] : ["left", "right"];
@@ -305,20 +336,25 @@ function renderEntry(experiment, message = "") {
     const remaining = minute * 60 - elapsedSeconds;
     const ready = remaining <= 0;
     const sampleNumber = experiment.timepoints.length + 1;
-    const readingFields = WINDOWS.flatMap((windowNumber) => sidesFor(experiment).map((side) => {
-        if (isEmptySide(experiment, windowNumber, side)) {
-            return `<section class="count-field cage-empty" aria-label="${escapeHtml(readingLabel(experiment, windowNumber, side))}">
+    const readingFields = experiment.experimentType === "free-flight"
+        ? `<section class="count-field"><label>Mosquitoes on the floor
+        <input type="number" name="count_experiment_floor" min="0" step="1" inputmode="numeric" required
+          value="${experiment.timepoints[experiment.timepoints.length - 1]?.counts[EXPERIMENT_COUNT_KEY]?.floor ?? ""}" />
+      </label></section>`
+        : WINDOWS.flatMap((windowNumber) => sidesFor(experiment).map((side) => {
+            if (isEmptySide(experiment, windowNumber, side)) {
+                return `<section class="count-field cage-empty" aria-label="${escapeHtml(readingLabel(experiment, windowNumber, side))}">
           <span class="count-window">Window ${windowNumber} · ${side === "single" ? "cage" : `${side} side`}</span>
           <span class="count-subject">${NONE_SUBJECT} · Empty cage</span>
           <p>Not applicable; no counts to enter.</p>
         </section>`;
-        }
-        const previousTimepoint = experiment.timepoints[experiment.timepoints.length - 1];
-        const previousValue = previousTimepoint?.counts[countKey(windowNumber, side)];
-        const subject = subjectFor(experiment, windowNumber, side);
-        const floorValue = previousValue?.floor ?? null;
-        const otherValue = previousValue?.other ?? null;
-        return `<section class="count-field${windowNumber % 2 ? " window-odd" : ""}" aria-label="${escapeHtml(readingLabel(experiment, windowNumber, side))}">
+            }
+            const previousTimepoint = experiment.timepoints[experiment.timepoints.length - 1];
+            const previousValue = previousTimepoint?.counts[countKey(windowNumber, side)];
+            const subject = subjectFor(experiment, windowNumber, side);
+            const floorValue = previousValue?.floor ?? null;
+            const otherValue = previousValue?.other ?? null;
+            return `<section class="count-field${windowNumber % 2 ? " window-odd" : ""}" aria-label="${escapeHtml(readingLabel(experiment, windowNumber, side))}">
         <span class="count-window">Window ${windowNumber} · ${side === "single" ? "cage" : `${side} side`}</span>
         <span class="count-subject">${escapeHtml(subject)}</span>
         <label>Upper cage
@@ -330,7 +366,7 @@ function renderEntry(experiment, message = "") {
             aria-label="Floor, ${escapeHtml(readingLabel(experiment, windowNumber, side))}" ${floorValue === null ? "" : `value="${floorValue}"`} />
         </label>
       </section>`;
-    })).join("");
+        })).join("");
     const content = `${message ? `<p class="notice" role="status">${escapeHtml(message)}</p>` : ""}
     <section class="timer-panel" aria-label="Experiment timer">
       <div><p class="timer-label">Elapsed time</p><strong id="elapsed-time">${formatClock(elapsedSeconds)}</strong></div>
@@ -339,8 +375,8 @@ function renderEntry(experiment, message = "") {
     </section>
     <section class="panel sample-panel">
       <div class="sample-heading"><div><p class="eyebrow">SCHEDULED AT ${minute} MIN</p><h2>${ready ? "Enter the counts" : "Waiting for sample time"}</h2></div>
-      <span class="sample-chip">${experiment.cageType} cage</span></div>
-      ${ready ? `<p class="muted">For each occupied cage or cage side, enter the number on the floor, the number in the upper cage, or both. At least one count is required. Empty cages marked NONE are skipped. Prefilled values are from the previous sample; change them to the new observation.</p>
+      <span class="sample-chip">${experiment.experimentType === "free-flight" ? "Free Flight" : `${experiment.cageType} cage`}</span></div>
+      ${ready ? `<p class="muted">${experiment.experimentType === "free-flight" ? "Enter the number of mosquitoes on the floor. The previous sample's value is prefilled; change it to the new observation." : "For each occupied cage or cage side, enter the number on the floor, the number in the upper cage, or both. At least one count is required. Empty cages marked NONE are skipped. Prefilled values are from the previous sample; change them to the new observation."}</p>
         <form id="sample-form"><div class="count-grid">${readingFields}</div>
           <div class="form-actions"><button class="button button-primary button-large" type="submit">Save sample ${sampleNumber}</button></div>
         </form>` : `<div class="waiting-box"><p>Keep this page open for the next sample. It will become available at minute ${minute}.</p></div>`}
@@ -357,6 +393,9 @@ function renderEntry(experiment, message = "") {
         }
     }
     updateClock();
+    if (ready && document.hasFocus()) {
+        app.querySelector("#sample-form input")?.focus({ preventScroll: true });
+    }
     clockId = window.setInterval(updateClock, 1000);
 }
 function updateClock() {
@@ -379,15 +418,74 @@ function updateClock() {
         renderEntry(experiment);
     }
 }
+function renderFreeFlightResults(experiment, message = "") {
+    screen = "results";
+    currentId = experiment.id;
+    const total = experiment.totalsPerSide[EXPERIMENT_COUNT_KEY] ?? null;
+    const bloodFed = experiment.bloodFedCounts?.[EXPERIMENT_COUNT_KEY];
+    const followUp = experiment.followUpCounts?.[EXPERIMENT_COUNT_KEY];
+    const followUpFields = ["kd60", "dead24h", "alive24h"].map((name) => `<td><input type="number" name="followup_${name}_experiment" min="0"${total === null ? "" : ` max="${total}"`} step="1" inputmode="numeric" value="${followUp?.[name] ?? ""}" aria-label="${name === "dead24h" ? "24h dead" : name === "alive24h" ? "24h alive" : "kd60"}"${name === "kd60" ? "" : ` data-followup-peer="followup_${name === "dead24h" ? "alive24h" : "dead24h"}_experiment"`}${total === null && !followUp ? " disabled" : ""} /></td>`).join("");
+    const rows = experiment.timepoints.map((timepoint, index) => `<tr><th scope="row">${timepoint.minute} min</th><td><input type="number" name="result_floor_${index}_experiment" min="0" step="1" inputmode="numeric" required
+      value="${timepoint.counts[EXPERIMENT_COUNT_KEY]?.floor ?? ""}" aria-label="Floor count, minute ${timepoint.minute}" /></td></tr>`).join("");
+    const timer = experiment.status === "in-progress" ? `<section class="timer-panel" aria-label="Experiment timer">
+      <div><p class="timer-label">Elapsed time</p><strong id="elapsed-time"></strong></div>
+      <div><p class="timer-label">Next sample in</p><strong id="countdown"></strong></div>
+      <div><p class="timer-label">Sample</p><strong>${experiment.timepoints.length + 1} / ${totalSamples(experiment)}</strong></div>
+    </section><p class="notice">The experiment timer continues while you edit. Save your changes to return to the current sample.</p>` : "";
+    renderFrame(`${message ? `<p class="notice" role="status">${escapeHtml(message)}</p>` : ""}${timer}<section class="panel">
+      <div class="results-meta">
+        <p><strong>Date:</strong> ${escapeHtml(formatDate(experiment.date))}</p>
+        <p><strong>Experiment type:</strong> Free Flight</p>
+        <p><strong>Mosquito type:</strong> ${escapeHtml(experiment.mosquitoType)}</p>
+        <p><strong>Exposure:</strong> ${escapeHtml(experiment.exposure)}</p>
+        <p><strong>Light conditions:</strong> ${escapeHtml(experiment.lightConditions ?? "Not recorded")}</p>
+        <p><strong>CO₂:</strong> ${escapeHtml(experiment.co2Presence ?? "Not recorded")}</p>
+        <p><strong>Odour lure:</strong> ${escapeHtml(experiment.odourLurePresence ?? "Not recorded")}</p>
+        <p><strong>Blood-feeding:</strong> ${escapeHtml(experiment.bloodFeeding ?? "Not recorded")}</p>
+        <p><strong>Sample times (minutes):</strong> ${escapeHtml(sampleSchedule(experiment).join(", "))}</p>
+        <p><strong>Status:</strong> ${escapeHtml(experiment.status)}</p>
+        <p class="identifier"><strong>Experiment ID:</strong> ${escapeHtml(experiment.id)}</p>
+      </div>
+      <div class="button-row"><button class="button button-secondary" type="button" data-action="edit-overview" data-id="${escapeHtml(experiment.id)}">Edit overview</button>
+        <button class="button button-secondary" type="button" data-action="view-charts">View Results Charts</button></div>
+      <div class="button-row results-export-actions"><button class="button button-secondary" type="button" data-action="csv" data-id="${escapeHtml(experiment.id)}">Export CSV</button>
+        <button class="button button-secondary" type="button" data-action="backup">Download backup</button></div>
+      <form id="results-form">
+        ${experiment.status === "complete" ? `<section aria-labelledby="totals-heading"><h2 id="totals-heading">Total mosquitoes</h2>
+          <p class="muted">Enter the total for the whole experiment. Each recorded floor count must be no greater than this total.${experiment.bloodFeeding === "Present" ? " Enter the total to enable the optional blood-fed count." : ""}</p>
+          <div class="table-scroll"><table class="totals-table"><thead><tr><th scope="col">Total mosquitoes</th>${experiment.bloodFeeding === "Present" ? '<th scope="col">Blood-fed mosquitoes</th>' : ""}</tr></thead><tbody><tr>
+            <td><input type="number" name="total_experiment" data-total-side="experiment" min="0" step="1" inputmode="numeric" value="${total ?? ""}" aria-label="Total mosquitoes" /></td>
+            ${experiment.bloodFeeding === "Present" ? `<td><input type="number" name="bloodfed_experiment" min="0"${total === null ? "" : ` max="${total}"`} step="1" inputmode="numeric" value="${bloodFed ?? ""}" aria-label="Blood-fed mosquitoes"${total === null && bloodFed === undefined ? " disabled" : ""} /></td>` : ""}
+          </tr></tbody></table></div></section>
+          <section aria-labelledby="followup-heading"><h2 id="followup-heading">Knockdown and 24-hour counts</h2>
+            <p class="muted">Optional counts for the whole experiment. Enter a total first. Enter either 24-hour count and the other is calculated from the total; check both if the total changes.</p>
+            <div class="table-scroll"><table><thead><tr><th scope="col">Total</th><th scope="col">kd60</th><th scope="col">24h dead</th><th scope="col">24h alive</th></tr></thead>
+              <tbody><tr><th scope="row" data-total-label="experiment">${total === null ? "" : `Total: ${total}`}</th>${followUpFields}</tr></tbody></table></div></section>` : ""}
+        <h2>Floor counts</h2><p class="muted">Enter the number of mosquitoes on the floor at each timepoint.</p>
+        <div class="table-scroll"><table class="totals-table"><thead><tr><th scope="col">Timepoint</th><th scope="col">Floor count</th></tr></thead><tbody>${rows}</tbody></table></div>
+        ${experiment.timepoints.length ? `<div class="form-actions"><button class="button button-primary" type="submit">${experiment.status === "complete" ? "Save results" : "Save edited counts"}</button></div>` : `<p>No samples have been saved.</p>`}
+      </form><div class="button-row">${experiment.status === "in-progress"
+        ? `<button class="button button-secondary" type="button" data-action="resume-entry">Return to current sample</button>`
+        : `<button class="button button-secondary" type="button" data-action="home">Back to experiments</button>`}</div></section>`, experiment.title || "Experiment results");
+    if (experiment.status === "in-progress") {
+        updateClock();
+        clockId = window.setInterval(updateClock, 1000);
+    }
+}
 function renderResults(experiment, message = "") {
+    if (experiment.experimentType === "free-flight") {
+        renderFreeFlightResults(experiment, message);
+        return;
+    }
+    const cageExperiment = experiment;
     screen = "results";
     currentId = experiment.id;
     const columns = WINDOWS.flatMap((windowNumber) => sidesFor(experiment).map((side) => `<th scope="col"${windowNumber % 2 ? ' class="window-odd"' : ""}>${escapeHtml(readingLabel(experiment, windowNumber, side))} · floor</th>
        <th scope="col"${windowNumber % 2 ? ' class="window-odd"' : ""}>${escapeHtml(readingLabel(experiment, windowNumber, side))} · upper cage</th>`)).join("");
     function readingInput(timepoint, index, windowNumber, side, region) {
         const entered = enteredCount(timepoint, windowNumber, side, region);
-        const inferred = entered === null ? resolvedCount(experiment, timepoint, windowNumber, side, region) : null;
-        const label = readingLabel(experiment, windowNumber, side);
+        const inferred = entered === null ? resolvedCount(cageExperiment, timepoint, windowNumber, side, region) : null;
+        const label = readingLabel(cageExperiment, windowNumber, side);
         return `<input type="number" name="result_${region}_${index}_${windowNumber}_${side}" min="0" step="1" inputmode="numeric"
       value="${entered === null ? "" : escapeHtml(entered)}" aria-label="${region === "floor" ? "Floor" : "Upper cage"}, minute ${timepoint.minute}, ${escapeHtml(label)}" />
       ${inferred === null ? "" : `<small class="inferred-count">Inferred from total: ${inferred}</small>`}`;
@@ -405,11 +503,16 @@ function renderResults(experiment, message = "") {
     const totalRows = WINDOWS.flatMap((windowNumber) => sidesFor(experiment).map((side) => {
         const label = readingLabel(experiment, windowNumber, side);
         if (isEmptySide(experiment, windowNumber, side)) {
-            return `<tr><th scope="row">${escapeHtml(label)}</th><td class="cage-empty">Not applicable</td></tr>`;
+            return `<tr><th scope="row">${escapeHtml(label)}</th><td class="cage-empty"${experiment.bloodFeeding === "Present" ? ' colspan="2"' : ""}>Not applicable</td></tr>`;
         }
         const total = sideTotal(experiment, windowNumber, side);
+        const savedBloodFed = experiment.bloodFedCounts?.[countKey(windowNumber, side)];
+        const bloodFedInput = experiment.bloodFeeding === "Present"
+            ? `<td><input type="number" name="bloodfed_${windowNumber}_${side}" min="0"${total === null ? "" : ` max="${total}"`} step="1" inputmode="numeric"
+          value="${savedBloodFed ?? ""}" aria-label="Blood-fed mosquitoes, ${escapeHtml(label)}"${total === null && savedBloodFed === undefined ? " disabled" : ""} /></td>`
+            : "";
         return `<tr${windowNumber % 2 ? ' class="window-odd"' : ""}><th scope="row">${escapeHtml(label)}</th><td><input type="number" name="total_${windowNumber}_${side}" data-total-side="${windowNumber}_${side}" min="0" step="1" inputmode="numeric"
-      value="${total === null ? "" : total}" aria-label="Total mosquitoes, ${escapeHtml(label)}" /></td></tr>`;
+      value="${total === null ? "" : total}" aria-label="Total mosquitoes, ${escapeHtml(label)}" /></td>${bloodFedInput}</tr>`;
     })).join("");
     const followUpRows = WINDOWS.flatMap((windowNumber) => sidesFor(experiment).map((side) => {
         const label = readingLabel(experiment, windowNumber, side);
@@ -434,6 +537,7 @@ function renderResults(experiment, message = "") {
         <p><strong>Light conditions:</strong> ${escapeHtml(experiment.lightConditions ?? "Not recorded")}</p>
         <p><strong>CO₂:</strong> ${escapeHtml(experiment.co2Presence ?? "Not recorded")}</p>
         <p><strong>Odour lure:</strong> ${escapeHtml(experiment.odourLurePresence ?? "Not recorded")}</p>
+        <p><strong>Blood-feeding:</strong> ${escapeHtml(experiment.bloodFeeding ?? "Not recorded")}</p>
         <p><strong>Sample times (minutes):</strong> ${escapeHtml(sampleSchedule(experiment).join(", "))}</p>
         <p><strong>Status:</strong> ${escapeHtml(experiment.status)}</p>
         <p class="identifier"><strong>Experiment ID:</strong> ${escapeHtml(experiment.id)}</p>
@@ -447,7 +551,8 @@ function renderResults(experiment, message = "") {
         ${experiment.status === "complete" ? `<section aria-labelledby="totals-heading">
           <h2 id="totals-heading">Actual mosquitoes per cage or side</h2>
           <p class="muted">Enter the total recovered after the experiment for each occupied cage or side. Empty cages marked NONE are not applicable. When one sample count is missing, it is inferred as the total minus the entered count. If both counts are entered, they must add up to the total.</p>
-          <div class="table-scroll"><table><thead><tr><th scope="col">Window and cage/side</th><th scope="col">Total mosquitoes</th></tr></thead><tbody>${totalRows}</tbody></table></div>
+          ${experiment.bloodFeeding === "Present" ? `<p class="muted">Enter a total to enable the blood-fed count for that cage or side. The count must be a whole number between zero and that total. Counts can be saved later; save results before exporting.</p>` : ""}
+          <div class="table-scroll"><table${experiment.bloodFeeding === "Present" ? ' class="totals-table"' : ""}><thead><tr><th scope="col">Window and cage/side</th><th scope="col">Total mosquitoes</th>${experiment.bloodFeeding === "Present" ? '<th scope="col">Blood-fed mosquitoes</th>' : ""}</tr></thead><tbody>${totalRows}</tbody></table></div>
         </section>` : ""}
         ${experiment.status === "complete" ? `<section aria-labelledby="followup-heading">
           <h2 id="followup-heading">Knockdown and 24-hour counts</h2>
@@ -473,7 +578,7 @@ function renderCharts(experiment) {
     currentId = experiment.id;
     const chartsReady = experiment.status === "complete" && hasAllTotals(experiment);
     const mosquitoTypes = chartsReady && experiment.timepoints.length ? getChartTypes(experiment) : [];
-    const followUpChart = experiment.status === "complete" ? followUpChartData(experiment) : null;
+    const followUpChart = experiment.status === "complete" && experiment.experimentType !== "free-flight" ? followUpChartData(experiment) : null;
     const timer = experiment.status === "in-progress" ? `<section class="timer-panel" aria-label="Experiment timer">
       <div><p class="timer-label">Elapsed time</p><strong id="elapsed-time"></strong></div>
       <div><p class="timer-label">Next sample in</p><strong id="countdown"></strong></div>
@@ -481,18 +586,18 @@ function renderCharts(experiment) {
     </section>` : "";
     renderFrame(`${timer}<section class="panel">
       <div class="button-row"><button class="button button-secondary" type="button" data-action="back-to-results">Back to results</button></div>
-      ${!chartsReady || !experiment.timepoints.length ? `<p class="muted">Charts will be available after the experiment is complete and totals have been entered for every occupied cage or side.</p>` : ""}
+      ${!chartsReady || !experiment.timepoints.length ? `<p class="muted">Charts will be available after the experiment is complete and ${experiment.experimentType === "free-flight" ? "the total has been entered" : "totals have been entered for every occupied cage or side"}.</p>` : ""}
       ${chartsReady && experiment.timepoints.length ? `<section class="chart-section" aria-labelledby="chart-heading">
         <h2 id="chart-heading">Counts over time</h2>
-        <p class="muted">Charts include floor and other-parts counts for occupied cages or sides only.</p>
+        <p class="muted">${experiment.experimentType === "free-flight" ? "The chart shows floor counts for the whole experiment." : "Charts include floor and other-parts counts for occupied cages or sides only."}</p>
         <div class="chart-controls">
           <label><input id="chart-smooth" type="checkbox" ${chartSmooth ? "checked" : ""} /> Smooth lines (LOESS)</label>
-          <label><input id="chart-averages" type="checkbox" ${chartAverages ? "checked" : ""} /> Show type averages and min–max range</label>
+          ${experiment.experimentType === "free-flight" ? "" : `<label><input id="chart-averages" type="checkbox" ${chartAverages ? "checked" : ""} /> Show type averages and min–max range</label>`}
         </div>
-        <p class="muted chart-note">Blue circles show floor counts; orange squares show other parts. Each panel represents one mosquito type, and dash patterns identify windows and sides. Type averages use a solid line for the floor and a dashed line for other parts. Smoothed averages and ranges use the smoothed individual lines. LOESS estimates can extend beyond the possible count range. Swipe sideways to see the full chart on a narrow screen.</p>
+        <p class="muted chart-note">${experiment.experimentType === "free-flight" ? "Blue circles show floor counts." : "Blue circles show floor counts; orange squares show other parts. Each panel represents one mosquito type, and dash patterns identify windows and sides. Type averages use a solid line for the floor and a dashed line for other parts. Smoothed averages and ranges use the smoothed individual lines."} LOESS estimates can extend beyond the possible count range. Swipe sideways to see the full chart on a narrow screen.</p>
         ${mosquitoTypes.map((mosquitoType, index) => `<section class="strain-chart" aria-labelledby="chart-label-${index}">
           <h3 id="chart-label-${index}">${escapeHtml(chartTitle(experiment, mosquitoType))}</h3>
-          <div class="chart-scroll"><canvas id="results-chart-${index}" role="img" aria-label="${escapeHtml(mosquitoType)}: mosquito counts on the floor and in other parts of the cage over time. Floor counts are also shown in the results table."></canvas></div>
+          <div class="chart-scroll"><canvas id="results-chart-${index}" role="img" aria-label="${escapeHtml(mosquitoType)}: ${experiment.experimentType === "free-flight" ? "mosquito counts on the floor over time" : "mosquito counts on the floor and in other parts of the cage over time"}. Floor counts are also shown in the results table."></canvas></div>
           <button class="button button-secondary chart-download" type="button" data-action="chart-png" data-index="${index}">Save ${escapeHtml(mosquitoType)} chart as PNG</button>
         </section>`).join("")}
       </section>` : ""}
@@ -523,6 +628,8 @@ function renderCharts(experiment) {
     }
 }
 function getChartTypes(experiment) {
+    if (experiment.experimentType === "free-flight")
+        return [experiment.mosquitoType];
     return chartData(experiment, false).summaries.map((summary) => summary.mosquitoType);
 }
 function renderChart(experiment) {
@@ -693,22 +800,48 @@ async function saveSetup(form) {
     if (humidity !== null && (humidity < 40 || humidity > 100)) {
         throw new Error("Relative humidity must be between 40% and 100%.");
     }
-    const cageType = readChoice(String(data.get("cageType") ?? existing?.cageType ?? ""), ["single", "dual"], "cage type");
-    if (existing && existing.status !== "draft") {
-        if (cageType !== existing.cageType) {
-            throw new Error("Cage type cannot be changed after readings have been recorded.");
-        }
+    const experimentType = readChoice(String(data.get("experimentType") ?? existing?.experimentType ?? "cage-based"), ["cage-based", "free-flight"], "experiment type");
+    if (existing && existing.status !== "draft" && experimentType !== (existing.experimentType ?? "cage-based")) {
+        throw new Error("Experiment type cannot be changed after the experiment starts.");
+    }
+    const existingCage = existing && existing.experimentType !== "free-flight" ? existing : undefined;
+    const cageType = experimentType === "cage-based"
+        ? readChoice(String(data.get("cageType") ?? existingCage?.cageType ?? ""), ["single", "dual"], "cage type")
+        : undefined;
+    if (existingCage && existingCage.status !== "draft" && cageType !== existingCage.cageType) {
+        throw new Error("Cage type cannot be changed after readings have been recorded.");
     }
     const now = Date.now();
     const schedule = existing ? sampleSchedule(existing) : [...(settings.sampleMinutes ?? DEFAULT_SAMPLE_MINUTES)];
     if (!isSampleSchedule(schedule))
         throw new Error("The configured sample times are invalid. Check Config Lists.");
-    const windowSubjects = collectSubjects(data, cageType);
+    const windowSubjects = cageType ? collectSubjects(data, cageType) : undefined;
     const sides = cageType === "single" ? ["single"] : ["left", "right"];
-    if (!WINDOWS.some((windowNumber) => sides.some((side) => windowSubjects[windowNumber][side] !== NONE_SUBJECT))) {
+    if (windowSubjects && !WINDOWS.some((windowNumber) => sides.some((side) => windowSubjects[windowNumber][side] !== NONE_SUBJECT))) {
         throw new Error("Assign at least one mosquito type to an occupied cage or side.");
     }
-    const experiment = {
+    const mosquitoType = experimentType === "free-flight" ? String(data.get("mosquitoType") ?? "") : "";
+    if (experimentType === "free-flight" && (mosquitoType === NONE_SUBJECT
+        || (!settings.mosquitoTypes.includes(mosquitoType)
+            && !(existing?.experimentType === "free-flight" && existing.mosquitoType === mosquitoType)))) {
+        throw new Error("Choose a mosquito type for the free-flight experiment.");
+    }
+    const bloodFeeding = readChoice(String(data.get("bloodFeeding") ?? ""), ["Present", "Absent"], "blood-feeding option");
+    if (bloodFeeding === "Present" && existing?.bloodFedCounts && windowSubjects) {
+        for (const windowNumber of WINDOWS) {
+            for (const side of sides) {
+                if (windowSubjects[windowNumber][side] === NONE_SUBJECT
+                    && existing.bloodFedCounts[countKey(windowNumber, side)] !== undefined) {
+                    throw new Error(`Clear the saved blood-fed count for window ${windowNumber}, ${side} before marking it NONE.`);
+                }
+            }
+        }
+    }
+    if (bloodFeeding === "Absent" && existing?.bloodFedCounts && Object.keys(existing.bloodFedCounts).length > 0
+        && !window.confirm("Switching blood-feeding off will delete the saved blood-fed counts. Continue?"))
+        return;
+    const sameType = existing && (existing.experimentType ?? "cage-based") === experimentType;
+    const details = {
         id: existing?.id ?? makeId(),
         title: String(data.get("title") ?? "").trim(),
         date: String(data.get("date") ?? ""),
@@ -717,8 +850,8 @@ async function saveSetup(form) {
         chamber: readChoice(String(data.get("chamber") ?? ""), ["Left", "Right"], "chamber"),
         exposure: String(data.get("exposure") ?? ""),
         concentration: readFormNumber(data, "concentration", "Concentration", true),
-        cageType,
-        totalsPerSide: existing?.totalsPerSide ?? emptySideTotals(cageType),
+        totalsPerSide: sameType && (experimentType === "free-flight" || existingCage?.cageType === cageType)
+            ? existing.totalsPerSide : experimentType === "free-flight" ? { [EXPERIMENT_COUNT_KEY]: null } : emptySideTotals(cageType ?? "dual"),
         fanSpeed: readChoice(String(data.get("fanSpeed") ?? ""), ["Off", "Low", "Med", "High"], "fan speed"),
         baffle: readChoice(String(data.get("baffle") ?? ""), ["None", "Mesh", "Solid"], "baffle"),
         notes: String(data.get("notes") ?? "").trim(),
@@ -727,17 +860,27 @@ async function saveSetup(form) {
         lightConditions: readChoice(String(data.get("lightConditions") ?? ""), ["Light", "Dark"], "light conditions"),
         co2Presence: readChoice(String(data.get("co2Presence") ?? ""), ["Present", "Absent"], "CO₂ presence"),
         odourLurePresence: readChoice(String(data.get("odourLurePresence") ?? ""), ["Present", "Absent"], "odour lure presence"),
+        bloodFeeding,
         intervalMinutes: existing ? existing.intervalMinutes : null,
         durationMinutes: schedule[schedule.length - 1],
         ...(existing && existing.sampleMinutes === undefined ? {} : { sampleMinutes: schedule }),
-        windowSubjects,
         timepoints: existing?.timepoints ?? [],
         ...(existing?.followUpCounts === undefined ? {} : { followUpCounts: existing.followUpCounts }),
+        ...(bloodFeeding === "Present" && existing?.bloodFedCounts !== undefined ? { bloodFedCounts: existing.bloodFedCounts } : {}),
         status: existing?.status ?? "draft",
         startedAt: existing?.startedAt ?? null,
         createdAt: existing?.createdAt ?? now,
         updatedAt: now,
     };
+    let experiment;
+    if (experimentType === "free-flight") {
+        experiment = { ...details, experimentType, mosquitoType };
+    }
+    else {
+        if (!cageType || !windowSubjects)
+            throw new Error("The cage setup is missing.");
+        experiment = { ...details, experimentType, cageType, windowSubjects };
+    }
     await saveExperiment(experiment);
     currentId = experiment.id;
     if (experiment.status === "draft")
@@ -774,6 +917,12 @@ async function removeExperiment(experiment) {
     renderHome();
 }
 function buildCountValues(formData, experiment) {
+    if (experiment.experimentType === "free-flight") {
+        const floor = readCountValue(formData, "count_experiment_floor", "Floor count");
+        if (floor === null)
+            throw new Error("Enter the number of mosquitoes on the floor.");
+        return { [EXPERIMENT_COUNT_KEY]: { floor, other: null } };
+    }
     const counts = {};
     for (const windowNumber of WINDOWS) {
         for (const side of sidesFor(experiment)) {
@@ -823,6 +972,10 @@ async function saveResults(form) {
         return;
     const experiment = getExperiment();
     const data = new FormData(form);
+    if (experiment.experimentType === "free-flight") {
+        await saveFreeFlightResults(experiment, data);
+        return;
+    }
     const timepoints = experiment.timepoints.map((timepoint, index) => {
         const counts = {};
         for (const windowNumber of WINDOWS) {
@@ -862,6 +1015,7 @@ async function saveResults(form) {
         }
     }
     const followUpCounts = {};
+    const bloodFedCounts = {};
     if (experiment.status === "complete") {
         for (const windowNumber of WINDOWS) {
             for (const side of sidesFor(experiment)) {
@@ -874,6 +1028,16 @@ async function saveResults(form) {
                     alive24h: readFormNumber(data, `followup_alive24h_${windowNumber}_${side}`, "24h alive", true),
                 };
                 const total = totalsPerSide[countKey(windowNumber, side)];
+                if (experiment.bloodFeeding === "Present") {
+                    const bloodFed = readCountValue(data, `bloodfed_${windowNumber}_${side}`, `${label} blood-fed count`);
+                    if (bloodFed !== null) {
+                        if (total === null)
+                            throw new Error(`${label}: enter the actual total before saving the blood-fed count.`);
+                        if (!isBloodFedCount(bloodFed, total))
+                            throw new Error(`${label}: the blood-fed count cannot exceed the total of ${total}.`);
+                        bloodFedCounts[countKey(windowNumber, side)] = bloodFed;
+                    }
+                }
                 if (total !== null) {
                     if (values.dead24h !== null && values.alive24h === null) {
                         values.alive24h = complementaryCount(values.dead24h, total);
@@ -895,7 +1059,8 @@ async function saveResults(form) {
         }
     }
     const updated = experiment.status === "complete"
-        ? { ...experiment, timepoints, totalsPerSide, followUpCounts }
+        ? { ...experiment, timepoints, totalsPerSide, followUpCounts,
+            ...(experiment.bloodFeeding === "Present" ? { bloodFedCounts } : {}) }
         : { ...experiment, timepoints };
     await saveExperiment(updated);
     if (updated.status === "in-progress") {
@@ -904,6 +1069,53 @@ async function saveResults(form) {
     else {
         renderResults(updated, "Changes to results were saved.");
     }
+}
+async function saveFreeFlightResults(experiment, data) {
+    const total = experiment.status === "complete"
+        ? readCountValue(data, "total_experiment", "Total mosquitoes")
+        : null;
+    const timepoints = experiment.timepoints.map((timepoint, index) => {
+        const floor = readCountValue(data, `result_floor_${index}_experiment`, `Floor count at minute ${timepoint.minute}`);
+        if (floor === null)
+            throw new Error(`Enter the floor count at minute ${timepoint.minute}.`);
+        if (total !== null && floor > total)
+            throw new Error(`The floor count at minute ${timepoint.minute} cannot exceed the total of ${total}.`);
+        return { ...timepoint, counts: { [EXPERIMENT_COUNT_KEY]: { floor, other: null } } };
+    });
+    if (experiment.status !== "complete") {
+        const updated = { ...experiment, timepoints };
+        await saveExperiment(updated);
+        renderEntry(updated, "Changes to saved samples were saved.");
+        return;
+    }
+    const bloodFed = experiment.bloodFeeding === "Present" ? readCountValue(data, "bloodfed_experiment", "Blood-fed count") : null;
+    if (bloodFed !== null && (total === null || !isBloodFedCount(bloodFed, total))) {
+        throw new Error("Enter a total and a blood-fed count no greater than that total.");
+    }
+    const followUp = {
+        kd60: readCountValue(data, "followup_kd60_experiment", "kd60"),
+        dead24h: readCountValue(data, "followup_dead24h_experiment", "24h dead"),
+        alive24h: readCountValue(data, "followup_alive24h_experiment", "24h alive"),
+    };
+    if (total !== null) {
+        if (followUp.dead24h !== null && followUp.alive24h === null)
+            followUp.alive24h = complementaryCount(followUp.dead24h, total);
+        else if (followUp.alive24h !== null && followUp.dead24h === null)
+            followUp.dead24h = complementaryCount(followUp.alive24h, total);
+    }
+    const hasFollowUp = Object.values(followUp).some((value) => value !== null);
+    if (hasFollowUp && (total === null || !isFollowUpCounts(followUp, total))) {
+        throw new Error("Enter a total and valid follow-up counts; 24h dead and alive must add up to the total.");
+    }
+    const updated = {
+        ...experiment,
+        timepoints,
+        totalsPerSide: { [EXPERIMENT_COUNT_KEY]: total },
+        followUpCounts: hasFollowUp ? { [EXPERIMENT_COUNT_KEY]: followUp } : {},
+        ...(experiment.bloodFeeding === "Present" ? { bloodFedCounts: bloodFed === null ? {} : { [EXPERIMENT_COUNT_KEY]: bloodFed } } : {}),
+    };
+    await saveExperiment(updated);
+    renderResults(updated, "Changes to results were saved.");
 }
 function captureSampleDraft(experiment) {
     const values = {};
@@ -1017,9 +1229,22 @@ function csvCell(value) {
 async function downloadCsv(id) {
     const experiment = getExperiment(id);
     const lines = [
-        ["experiment_id", "title", "date", "operator", "exposure", "cage_type", "interval_minutes", "duration_minutes", "timepoint_minute", "window", "side", "mosquito_type", "mosquitoes_total", "mosquitoes_on_floor", "mosquitoes_in_other_parts", "kd60", "24h_dead", "24h_alive", "light_conditions", "co2_presence", "odour_lure_presence"].map(csvCell).join(","),
+        ["experiment_id", "title", "date", "operator", "exposure", "cage_type", "interval_minutes", "duration_minutes", "timepoint_minute", "window", "side", "mosquito_type", "mosquitoes_total", "mosquitoes_on_floor", "mosquitoes_in_other_parts", "kd60", "24h_dead", "24h_alive", "light_conditions", "co2_presence", "odour_lure_presence", "blood_feeding", "blood_fed", "experiment_type"].map(csvCell).join(","),
     ];
     for (const timepoint of experiment.timepoints) {
+        if (experiment.experimentType === "free-flight") {
+            const followUp = experiment.followUpCounts?.[EXPERIMENT_COUNT_KEY];
+            lines.push([
+                experiment.id, experiment.title, experiment.date, experiment.operator, experiment.exposure, "",
+                experiment.intervalMinutes ?? "", experiment.durationMinutes, timepoint.minute, "", "", experiment.mosquitoType,
+                experiment.totalsPerSide[EXPERIMENT_COUNT_KEY] ?? "", timepoint.counts[EXPERIMENT_COUNT_KEY]?.floor ?? "", "",
+                followUp?.kd60 ?? "", followUp?.dead24h ?? "", followUp?.alive24h ?? "",
+                experiment.lightConditions ?? "", experiment.co2Presence ?? "", experiment.odourLurePresence ?? "",
+                experiment.bloodFeeding ?? "", experiment.bloodFeeding === "Present" ? experiment.bloodFedCounts?.[EXPERIMENT_COUNT_KEY] ?? "" : "",
+                "Free Flight",
+            ].map(csvCell).join(","));
+            continue;
+        }
         for (const windowNumber of WINDOWS) {
             for (const side of sidesFor(experiment)) {
                 const followUp = experiment.followUpCounts?.[countKey(windowNumber, side)];
@@ -1046,6 +1271,10 @@ async function downloadCsv(id) {
                     experiment.lightConditions ?? "",
                     experiment.co2Presence ?? "",
                     experiment.odourLurePresence ?? "",
+                    experiment.bloodFeeding ?? "",
+                    isEmptySide(experiment, windowNumber, side) || experiment.bloodFeeding !== "Present"
+                        ? "" : experiment.bloodFedCounts?.[countKey(windowNumber, side)] ?? "",
+                    "Cage Based",
                 ].map(csvCell).join(","));
             }
         }
@@ -1118,9 +1347,16 @@ async function handleClick(button) {
         case "view-charts":
             renderCharts(getExperiment());
             break;
-        case "back-to-results":
+        case "back-to-results": {
             renderResults(getExperiment());
+            const heading = app.querySelector("main h1");
+            if (!heading)
+                throw new Error("The results heading is missing.");
+            heading.tabIndex = -1;
+            heading.focus({ preventScroll: true });
+            window.scrollTo(0, 0);
             break;
+        }
         case "abandon":
             await abandonExperiment();
             break;
@@ -1192,6 +1428,15 @@ app.addEventListener("input", (event) => {
             input.disabled = !validTotal && !hasCounts;
             input.max = validTotal ? String(total) : "";
         }
+        if (getExperiment().bloodFeeding === "Present") {
+            const bloodFed = form.elements.namedItem(`bloodfed_${side}`);
+            if (!(bloodFed instanceof HTMLInputElement)) {
+                showError(new Error("The blood-fed count field is missing."));
+                return;
+            }
+            bloodFed.disabled = !validTotal && bloodFed.value === "";
+            bloodFed.max = validTotal ? String(total) : "";
+        }
         const label = form.querySelector(`[data-total-label="${side}"]`);
         if (label)
             label.textContent = validTotal ? `Total: ${total}` : "";
@@ -1214,6 +1459,10 @@ app.addEventListener("input", (event) => {
 });
 app.addEventListener("change", (event) => {
     const target = event.target;
+    if (target instanceof HTMLInputElement && target.name === "experimentType") {
+        updateSetupType(target.value === "free-flight", false);
+        return;
+    }
     if (target instanceof HTMLInputElement && target.id === "backup-file") {
         run(() => importBackupFile(target));
         return;

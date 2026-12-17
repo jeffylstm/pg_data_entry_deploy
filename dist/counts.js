@@ -1,4 +1,8 @@
 import { NONE_SUBJECT } from "./types.js";
+export const EXPERIMENT_COUNT_KEY = "experiment";
+export function isBloodFedCount(value, total) {
+    return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= total;
+}
 export function countKey(windowNumber, side) {
     return `${windowNumber}:${side}`;
 }
@@ -22,6 +26,8 @@ export function isEmptySide(experiment, windowNumber, side) {
     return experiment.windowSubjects[windowNumber][side] === NONE_SUBJECT;
 }
 export function hasAllTotals(experiment) {
+    if (experiment.experimentType === "free-flight")
+        return experiment.totalsPerSide[EXPERIMENT_COUNT_KEY] != null;
     const sides = experiment.cageType === "single" ? ["single"] : ["left", "right"];
     const windows = [1, 2, 3, 4];
     const occupied = windows.flatMap((windowNumber) => sides

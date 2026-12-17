@@ -112,6 +112,7 @@ button { cursor: pointer; }
 .form-panel h2, .panel h2 { margin: 0 0 8px; font-size: 21px; }
 .form-panel section > .muted, .panel > .muted { margin-top: 0; }
 .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.field-stack { display: grid; gap: 16px; min-width: 0; }
 .field { display: grid; gap: 7px; min-width: 0; color: #36473f; font-size: 14px; font-weight: 650; }
 .field input, .field select, .field textarea, .count-field input, td input {
   width: 100%;
@@ -183,6 +184,7 @@ input:focus, select:focus, textarea:focus, button:focus-visible {
 .chart-download:hover { background: #cfe8d8; }
 .table-scroll { overflow: auto; margin: 18px 0; border: 1px solid var(--line); border-radius: 8px; }
 table { width: 100%; border-collapse: collapse; min-width: 760px; font-size: 13px; }
+.totals-table { min-width: 320px; }
 th, td { padding: 9px; text-align: left; border-bottom: 1px solid var(--line); }
 thead { background: #f1f6f3; }
 th { font-weight: 700; color: #385044; }

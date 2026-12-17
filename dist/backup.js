@@ -1,6 +1,7 @@
 import { NONE_SUBJECT } from "./types.js";
 import { isSampleSchedule } from "./schedule.js";
 import { isFollowUpCounts } from "./follow-up.js";
+import { EXPERIMENT_COUNT_KEY, isBloodFedCount } from "./counts.js";
 function isRecord(value) {
     return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -30,7 +31,7 @@ function isExperiment(value) {
     const strings = ["id", "title", "date", "startTime", "operator", "chamber", "exposure", "fanSpeed", "baffle", "notes"];
     if (strings.some((key) => typeof value[key] !== "string") || value.id === "")
         return false;
-    if (value.cageType !== "single" && value.cageType !== "dual")
+    if (value.experimentType !== undefined && value.experimentType !== "cage-based" && value.experimentType !== "free-flight")
         return false;
     if (value.status !== "draft" && value.status !== "in-progress" && value.status !== "complete")
         return false;
@@ -39,7 +40,7 @@ function isExperiment(value) {
     if (value.lightConditions !== undefined && value.lightConditions !== null
         && value.lightConditions !== "Light" && value.lightConditions !== "Dark")
         return false;
-    for (const presence of [value.co2Presence, value.odourLurePresence]) {
+    for (const presence of [value.co2Presence, value.odourLurePresence, value.bloodFeeding]) {
         if (presence !== undefined && presence !== null && presence !== "Present" && presence !== "Absent")
             return false;
     }
@@ -66,13 +67,57 @@ function isExperiment(value) {
         return false;
     if ((value.status === "draft") !== (value.startedAt === null))
         return false;
+    if (!Array.isArray(value.timepoints) || !isRecord(value.totalsPerSide))
+        return false;
+    if (value.timepoints.length > schedule.length
+        || (value.status === "draft" && value.timepoints.length !== 0)
+        || (value.status === "complete" && value.timepoints.length !== schedule.length)
+        || (value.status === "in-progress" && value.timepoints.length === schedule.length))
+        return false;
+    if (value.experimentType === "free-flight") {
+        if (typeof value.mosquitoType !== "string" || !value.mosquitoType.trim() || value.mosquitoType === NONE_SUBJECT
+            || value.cageType !== undefined || value.windowSubjects !== undefined
+            || Object.keys(value.totalsPerSide).length !== 1)
+            return false;
+        const total = value.totalsPerSide[EXPERIMENT_COUNT_KEY];
+        if (!isCountValue(total) || (value.status !== "complete" && total !== null))
+            return false;
+        for (const [index, timepoint] of value.timepoints.entries()) {
+            if (!isRecord(timepoint) || timepoint.minute !== schedule[index] || !isRecord(timepoint.counts)
+                || Object.keys(timepoint.counts).length !== 1)
+                return false;
+            const counts = timepoint.counts[EXPERIMENT_COUNT_KEY];
+            if (!isReadingCounts(counts) || counts.floor === null || counts.other !== null
+                || (typeof total === "number" && counts.floor > total))
+                return false;
+        }
+        if (value.bloodFedCounts !== undefined) {
+            if (value.bloodFeeding !== "Present" || value.status !== "complete" || !isRecord(value.bloodFedCounts))
+                return false;
+            for (const [key, count] of Object.entries(value.bloodFedCounts)) {
+                if (key !== EXPERIMENT_COUNT_KEY || typeof total !== "number" || !isBloodFedCount(count, total))
+                    return false;
+            }
+        }
+        if (value.followUpCounts !== undefined) {
+            if (value.status !== "complete" || !isRecord(value.followUpCounts))
+                return false;
+            for (const [key, counts] of Object.entries(value.followUpCounts)) {
+                if (key !== EXPERIMENT_COUNT_KEY || typeof total !== "number" || !isFollowUpCounts(counts, total))
+                    return false;
+            }
+        }
+        return true;
+    }
+    if (value.cageType !== "single" && value.cageType !== "dual")
+        return false;
     const windowSubjects = value.windowSubjects;
-    if (!isRecord(windowSubjects) || !Array.isArray(value.timepoints))
+    if (!isRecord(windowSubjects))
         return false;
     const windows = [1, 2, 3, 4];
     const sides = value.cageType === "single" ? ["single"] : ["left", "right"];
     const keys = new Set(windows.flatMap((windowNumber) => sides.map((side) => `${windowNumber}:${side}`)));
-    if (!isRecord(value.totalsPerSide) || Object.keys(value.totalsPerSide).length !== keys.size)
+    if (Object.keys(value.totalsPerSide).length !== keys.size)
         return false;
     for (const key of keys) {
         const total = value.totalsPerSide[key];
@@ -93,6 +138,15 @@ function isExperiment(value) {
     }
     if ([...keys].every((key) => emptySides.has(key)))
         return false;
+    if (value.bloodFedCounts !== undefined) {
+        if (value.bloodFeeding !== "Present" || value.status !== "complete" || !isRecord(value.bloodFedCounts))
+            return false;
+        for (const [key, count] of Object.entries(value.bloodFedCounts)) {
+            const total = value.totalsPerSide[key];
+            if (!keys.has(key) || emptySides.has(key) || typeof total !== "number" || !isBloodFedCount(count, total))
+                return false;
+        }
+    }
     if (value.followUpCounts !== undefined) {
         if (value.status !== "complete" || !isRecord(value.followUpCounts))
             return false;
@@ -102,11 +156,6 @@ function isExperiment(value) {
                 return false;
         }
     }
-    if (value.timepoints.length > schedule.length
-        || (value.status === "draft" && value.timepoints.length !== 0)
-        || (value.status === "complete" && value.timepoints.length !== schedule.length)
-        || (value.status === "in-progress" && value.timepoints.length === schedule.length))
-        return false;
     for (const [index, timepoint] of value.timepoints.entries()) {
         if (!isRecord(timepoint) || timepoint.minute !== schedule[index] || !isRecord(timepoint.counts)
             || Object.keys(timepoint.counts).length !== keys.size)

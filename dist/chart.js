@@ -1,4 +1,4 @@
-import { countKey, hasAllTotals, isEmptySide, resolvedCount, sideTotal } from "./counts.js";
+import { EXPERIMENT_COUNT_KEY, countKey, hasAllTotals, isEmptySide, resolvedCount, sideTotal } from "./counts.js";
 import { isFollowUpCounts } from "./follow-up.js";
 const REGION_COLORS = { floor: "#0072b2", other: "#d55e00" };
 const DASHES = [[10, 4], [3, 4], [12, 4, 3, 4], [2, 3], [16, 5], [8, 3, 2, 3, 2, 3], [6, 6], [14, 3, 3, 3]];
@@ -23,6 +23,9 @@ export function followUpChartFilename(experiment) {
     return `${filenamePart(experiment.date)}_CH_${filenamePart(experiment.chamber.toLowerCase())}_follow-up_${filenamePart(experiment.exposure)}_${concentration}.png`;
 }
 export function followUpChartData(experiment) {
+    if (experiment.experimentType === "free-flight") {
+        throw new Error("The cage follow-up chart is not available for free-flight experiments.");
+    }
     if (experiment.status !== "complete" || !hasAllTotals(experiment)) {
         return { ready: false, zeroTotalCount: 0, strains: [] };
     }
@@ -191,6 +194,17 @@ export function loess(points) {
     });
 }
 export function chartData(experiment, smooth, region = "floor") {
+    if (experiment.experimentType === "free-flight") {
+        if (region !== "floor")
+            return { series: [], summaries: [] };
+        const points = experiment.timepoints.map((timepoint) => {
+            const count = timepoint.counts[EXPERIMENT_COUNT_KEY]?.floor;
+            if (count == null)
+                throw new Error("A free-flight floor count is missing.");
+            return { minute: timepoint.minute, count };
+        });
+        return { series: [{ label: experiment.mosquitoType, mosquitoType: experiment.mosquitoType, dash: [], points: smooth ? loess(points) : points }], summaries: [] };
+    }
     const sides = experiment.cageType === "single" ? ["single"] : ["left", "right"];
     const rawSeries = WINDOWS.flatMap((windowNumber) => sides.flatMap((side, sideIndex) => {
         if (isEmptySide(experiment, windowNumber, side))
@@ -260,7 +274,7 @@ export function drawChart(canvas, experiment, options) {
     const other = chartData(experiment, options.smooth, "other");
     const series = floor.series.flatMap((item, index) => item.mosquitoType === options.mosquitoType ? [
         { ...item, region: "floor", color: REGION_COLORS.floor },
-        { ...other.series[index], region: "other", color: REGION_COLORS.other },
+        ...(experiment.experimentType === "free-flight" ? [] : [{ ...other.series[index], region: "other", color: REGION_COLORS.other }]),
     ] : []);
     const summaries = floor.summaries.flatMap((item, index) => item.mosquitoType === options.mosquitoType ? [
         { ...item, region: "floor", color: REGION_COLORS.floor },
@@ -295,7 +309,7 @@ export function drawChart(canvas, experiment, options) {
     context.font = "bold 23px sans-serif";
     titleLines.forEach((line, index) => context.fillText(line, plot.left, 38 + index * 28, width - 180));
     context.font = "15px sans-serif";
-    const subtitle = `${experiment.title || "Experiment results"} · floor and other parts of cage · ${options.smooth ? "LOESS smoothed" : "Recorded and inferred counts"}`;
+    const subtitle = `${experiment.title || "Experiment results"} · ${experiment.experimentType === "free-flight" ? "floor counts" : "floor and other parts of cage"} · ${options.smooth ? "LOESS smoothed" : experiment.experimentType === "free-flight" ? "Recorded counts" : "Recorded and inferred counts"}`;
     context.fillText(subtitle, plot.left, 66 + titleOffset, width - 180);
     const plottedCounts = series.flatMap((item) => item.points.map((point) => point.count));
     const totals = Object.values(experiment.totalsPerSide).filter((total) => total !== null);
